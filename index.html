@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>象棋小當家：超市尋寶與市集易物</title>
+<style>
+  :root { --bg: #FFF8E7; --primary: #FF6B35; --secondary: #2EC4B6; --dark: #2B2D42; --gold: #FFD166; }
+  * { box-sizing: border-box; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; user-select: none; }
+  body { margin: 0; background: linear-gradient(135deg, #FFECD2 0%, #FCB69F 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; color: var(--dark); }
+  #app { width: 100%; max-width: 920px; min-height: 660px; background: var(--bg); border-radius: 24px; box-shadow: 0 12px 32px rgba(0,0,0,0.18); border: 6px solid #FFF; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .top-bgm { position: absolute; top: 12px; right: 16px; z-index: 50; background: #FFF; border: 2px solid #FFB703; border-radius: 20px; padding: 5px 12px; font-weight: bold; cursor: pointer; font-size: 0.9rem; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .screen { display: none; flex: 1; padding: 20px; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .screen.active { display: flex; }
+  h1 { font-size: 2.2rem; color: #D90429; text-shadow: 2px 2px 0 #FFD166; margin: 8px 0; }
+  .btn { background: var(--primary); color: #FFF; border: none; padding: 11px 22px; font-size: 1.05rem; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 0 #C84B1C; transition: 0.1s; margin: 5px; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #C84B1C; }
+  .btn-blue { background: #3A86FF; box-shadow: 0 4px 0 #1D5EC4; }
+  .btn-green { background: #06D6A0; color: #1B4332; box-shadow: 0 4px 0 #049A73; }
+  .btn-warn { background: #E63946; box-shadow: 0 4px 0 #9B2226; animation: shake 0.3s; }
+  .btn:disabled { background: #CCC; box-shadow: none; cursor: not-allowed; color: #777; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .mc-box { background: #FFF; border: 4px solid var(--secondary); border-radius: 20px; padding: 18px; max-width: 740px; display: flex; gap: 18px; align-items: center; text-align: left; box-shadow: 0 8px 16px rgba(0,0,0,0.08); }
+  .mc-avatar { font-size: 4.2rem; background: #E0FBFC; border-radius: 50%; width: 95px; height: 95px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 3px solid var(--secondary); }
+  .guard-card { background: #EBF2FA; border: 2px solid #3A86FF; border-radius: 12px; padding: 10px; margin-top: 8px; display: flex; align-items: center; gap: 12px; }
+  .hud { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #FFF; padding: 8px 16px; border-radius: 16px; margin-bottom: 8px; font-weight: bold; font-size: 1rem; box-shadow: 0 4px 10px rgba(0,0,0,0.05); padding-right: 115px; }
+  .board-wrap { position: relative; width: 450px; height: 500px; background: #F4F1DE; border: 4px solid #8D99AE; border-radius: 12px; padding: 25px; }
+  .grid-lines { position: relative; width: 400px; height: 450px; }
+  .hline { position: absolute; left: 0; width: 100%; height: 2px; background: #BDB2FF; }
+  .vline { position: absolute; top: 0; height: 100%; width: 2px; background: #BDB2FF; }
+  .river { position: absolute; top: 200px; left: 0; width: 100%; height: 50px; background: rgba(46, 196, 182, 0.2); display: flex; align-items: center; justify-content: center; font-weight: bold; color: #2EC4B6; letter-spacing: 8px; pointer-events: none; }
+  .node { position: absolute; width: 42px; height: 42px; transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.15rem; cursor: pointer; transition: 0.15s; z-index: 2; }
+  .plushie { background: radial-gradient(circle at 30% 30%, #FFE8A3, #F4A261); border: 3px solid #B5651D; color: #5C2C06; box-shadow: 0 3px 6px rgba(0,0,0,0.2); }
+  .sub-badge { position: absolute; bottom: -4px; right: -4px; background: #D90429; color: #FFF; font-size: 0.68rem; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1.5px solid #FFF; font-weight: bold; }
+  .player { background: radial-gradient(circle at 30% 30%, #FF4D6D, #C9184A); border: 3px solid #FFF; color: #FFF; font-size: 1.3rem; box-shadow: 0 0 14px #FF4D6D; z-index: 5; }
+  .guard { background: #1D3557; border: 3px solid #A8DADC; color: #FFF; font-size: 0.85rem; z-index: 3; }
+  .protected-ring { box-shadow: 0 0 0 4px rgba(29, 53, 87, 0.55); }
+  .obstacle { background: #8D99AE; border: 2px solid #2B2D42; color: #FFF; border-radius: 8px; font-size: 0.85rem; }
+  .valid-dot { width: 20px; height: 20px; background: rgba(6, 214, 160, 0.85); border: 3px solid #FFF; border-radius: 50%; transform: translate(-50%, -50%); position: absolute; cursor: pointer; z-index: 4; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.25); } }
+  .humor-banner { background: #FFF3B0; border: 3px dashed #FF9F1C; border-radius: 14px; padding: 8px 14px; width: 100%; max-width: 780px; font-weight: bold; color: #9C6644; min-height: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 6px; font-size: 0.95rem; }
+  .market-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 780px; margin: 4px 0; }
+  .stall { background: #FFF; border: 4px solid #FFD166; border-radius: 18px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 6px 12px rgba(0,0,0,0.06); }
+  .stall-header { display: flex; align-items: center; gap: 10px; }
+  .npc-face { font-size: 2.5rem; background: #FFF3B0; border-radius: 50%; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border: 2px solid #F4A261; flex-shrink: 0; }
+  .bubble { background: #F1FAEE; border: 2px solid #A8DADC; border-radius: 12px; padding: 6px 10px; font-size: 0.95rem; font-weight: bold; text-align: left; flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .mini-chess { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #FFE8A3, #F4A261); border: 2px solid #B5651D; color: #5C2C06; font-weight: bold; line-height: 1.05; box-shadow: 0 2px 4px rgba(0,0,0,0.15); }
+  .mini-chess small { font-size: 0.62rem; color: #9B2226; }
+  .bag-box { background: #FFF; border: 3px solid #FF9F1C; border-radius: 14px; padding: 8px 14px; width: 100%; max-width: 780px; margin-top: 6px; }
+  .bag-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; cursor: pointer; }
+  .bag-content { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #FFD166; }
+  .bag-content.collapsed { display: none; }
+  .tag { background: #FFE8A3; border: 2px solid #B5651D; padding: 3px 10px; border-radius: 20px; font-weight: bold; font-size: 0.88rem; }
+  .stat-card { background: #FFF; border: 3px solid #FF9F1C; border-radius: 16px; padding: 10px 16px; width: 100%; max-width: 660px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .teacher-stats { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }
+  .t-pill { padding: 6px 14px; border-radius: 12px; font-weight: bold; font-size: 1rem; }
+  .log-box { width: 100%; max-width: 740px; max-height: 185px; overflow-y: auto; background: #FFF; border: 3px solid #2EC4B6; border-radius: 16px; padding: 10px; text-align: left; margin: 8px 0; }
+  .log-item { padding: 5px 8px; border-bottom: 1px solid #EEE; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .log-good { color: #1B4332; background: #D8F3DC; border-radius: 8px; padding: 2px 8px; font-weight: bold; white-space: nowrap; }
+  .log-bad { color: #9B2226; background: #FFE5EC; border-radius: 8px; padding: 2px 8px; font-weight: bold; white-space: nowrap; }
+  .log-neutral { color: #495057; background: #E9ECEF; border-radius: 8px; padding: 2px 8px; font-weight: bold; white-space: nowrap; }
+  #modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 99; justify-content: center; align-items: center; }
+  #modal-overlay.active { display: flex; }
+  .modal-card { background: #FFF; border: 6px solid #FF6B35; border-radius: 24px; padding: 26px; max-width: 480px; width: 90%; text-align: center; box-shadow: 0 15px 40px rgba(0,0,0,0.3); }
+</style>
+</head>
+<body>
+<div id="app">
+  <button class="top-bgm" id="bgm-btn" onclick="toggleBGM()">🔇 開啟音樂</button>
+
+  <div id="scr-home" class="screen active">
+    <div style="font-size:4rem;">🎪♟️🛒</div>
+    <h1>商店街大尋寶！精算小棋王</h1>
+    <p style="font-size:1.15rem; max-width:560px;">邊逛超市邊學棋！</p>
+<p style="font-size:1.15rem; max-width:560px;">到超市收集暖金象棋玩偶</p>
+<p style="font-size:1.15rem; max-width:560px;">再到市集與 Q 版攤主比眼力、算價值！</p>
+    <div style="margin-top:18px;">
+      <button class="btn btn-green" onclick="goIntro(1)">🌟 難度 1：新手熱身賽</button>
+      <button class="btn" onclick="goIntro(2)">🔥 難度 2：顧客保護挑戰</button>
+    </div>
+  </div>
+
+  <div id="scr-intro" class="screen">
+    <div class="mc-box">
+      <div class="mc-avatar">🎤🐰</div>
+      <div>
+        <h2 style="margin-top:0; color:#2EC4B6;">兔兔司儀：歡迎來到超市搶購賽！</h2>
+        <p style="margin:6px 0;">1️⃣ <b>玩法順序：</b>依序化身 <b>「車 (60秒) → 馬 (60秒) → 炮 (60秒)」</b>，沿著走道交叉點移動，點擊<b>綠色發光點</b>拿取暖金色玩偶！</p>
+        <p style="margin:6px 0;">2️⃣ <b>玩偶分數：</b>兵/卒 <b>1分</b> ｜ 士/象 <b>2分</b> ｜ 馬/炮 <b>5分</b> ｜ 車 <b>10分</b> ｜ 帥/將 <b>100分</b>。</p>
+        <div id="intro-diff-tip"></div>
+      </div>
+    </div>
+    <button class="btn btn-blue" style="margin-top:18px;" onclick="startPhase1()">我聽懂了，開始搶購！🚀</button>
+  </div>
+
+  <div id="scr-p1" class="screen" style="padding:12px;">
+    <div class="hud">
+      <span>棋子：<b id="p1-piece" style="color:#D90429; font-size:1.25rem;">車</b></span>
+      <span>時間：<b id="p1-time" style="color:#FF6B35;">60</b> 秒</span>
+      <span>積分：<b id="p1-score">0</b> 分</span>
+      <button class="btn" style="padding:5px 12px; font-size:0.85rem; margin:0;" onclick="toggleIconMode(this)">👑 奇幻王國</button>
+    </div>
+    <div class="board-wrap">
+      <div class="grid-lines" id="grid"><div class="river">中央促銷大街</div></div>
+    </div>
+  </div>
+
+  <div id="scr-medal" class="screen">
+    <div id="medal-icon" style="font-size:4.2rem;">🏆</div>
+    <div style="background:#FFD166; padding:4px 16px; border-radius:20px; font-weight:bold; color:#5C2C06;">第一關榮譽獎章</div>
+    <h1 id="medal-title" style="margin:6px 0;">神速大贏家</h1>
+    <p id="medal-desc" style="font-size:1.1rem; max-width:560px; margin:4px 0;"></p>
+    <div class="stat-card" id="p1-stats-box"></div>
+    <p style="font-weight:bold; color:#FF6B35; margin:8px 0;">接下來進入【第二關：3分鐘市集易物】，用你的玩偶換更高分吧！</p>
+    <button class="btn btn-green" onclick="startPhase2()">前往熱鬧市集 🏮</button>
+  </div>
+
+  <div id="scr-p2" class="screen" style="padding:12px;">
+    <div class="hud">
+      <span>🏮 市集易物戰</span>
+      <span>時間：<b id="p2-time" style="color:#D90429;">180</b> 秒</span>
+      <span>總分：<b id="p2-score">0</b> 分</span>
+      <button class="btn btn-blue" style="padding:5px 12px; font-size:0.85rem; margin:0;" onclick="endGame()">提前結算</button>
+    </div>
+    <div class="humor-banner" id="humor-text">💬 市集開張啦！看看哪個攤主在喊虧本價，點擊攤位準備交換吧！</div>
+    <div class="market-grid" id="stalls"></div>
+    <div class="bag-box">
+      <div class="bag-header" onclick="toggleBag()">
+        <span id="bag-summary">🎒 我的玩偶背包（共 0 個）</span>
+        <span id="bag-toggle-btn" style="color:#3A86FF; font-size:0.9rem;">📂 展開明細 ▼</span>
+      </div>
+      <div class="bag-content collapsed" id="bag-view"></div>
+    </div>
+  </div>
+
+  <div id="scr-end" class="screen" style="padding:14px;">
+    <div id="end-medal-icon" style="font-size:3.5rem;">👑</div>
+    <div style="background:#FFD166; padding:3px 14px; border-radius:20px; font-weight:bold; color:#5C2C06; font-size:0.9rem;">最終總結榮譽頭銜</div>
+    <h1 id="end-title" style="margin:4px 0; font-size:1.9rem;">象棋精算大宗師</h1>
+    <h2 id="final-score" style="color:#D90429; font-size:1.45rem; margin:2px 0;"></h2>
+    <div class="teacher-stats" id="teacher-summary"></div>
+    <p id="final-comment" style="font-size:0.98rem; max-width:620px; margin:4px 0;"></p>
+    <div class="log-box" id="trade-log-list"></div>
+    <button class="btn" onclick="location.reload()">再玩一次 🔄</button>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div class="modal-card">
+    <div id="m-avatar" style="font-size:4rem;">🦊</div>
+    <h2 style="color:#D90429; margin:8px 0;">突發交易邀請！</h2>
+    <p id="m-text" style="font-size:1.15rem; line-height:1.5; font-weight:bold;"></p>
+    <div style="margin-top:18px;">
+      <button class="btn btn-green" onclick="resolveEvent(true)">✅ 確認交換</button>
+      <button class="btn" onclick="resolveEvent(false)">❌ 禮貌拒絕</button>
+    </div>
+  </div>
+</div>
+<script>
+const THEMES = [
+  { label: '👑 奇幻王國', icons: { '兵':'💂', '士':'🛡️', '象':'🦣', '馬':'🐴', '炮':'💣', '車':'🚂', '帥':'👑' } },
+  { label: '🀄 純漢字模式', icons: null }
+];
+const BASE_PIECES = [
+  { name: '兵', val: 1, w: 35 },
+  { name: '士', val: 2, w: 15 },
+  { name: '象', val: 2, w: 15 },
+  { name: '馬', val: 5, w: 13 },
+  { name: '炮', val: 5, w: 13 },
+  { name: '車', val: 10, w: 7 },
+  { name: '帥', val: 100, w: 2 }
+];
+const STAGES = ['車', '馬', '炮'];
+let themeIdx = 0, diff = 1, stageIdx = 0, timeLeft = 60, score = 0, timer = null;
+let player = { x: 4, y: 9 }, items = [], obstacles = [], guards = [], bag = [], p1Collected = [], dispute = false;
+let p2Time = 180, p2Timer = null, eventCounter = 0, currentEvent = null, stallsData = [], tradeLogs = [];
+
+function getIcon(name) {
+  return THEMES[themeIdx].icons ? THEMES[themeIdx].icons[name] : name;
+}
+function getPieces() {
+  return BASE_PIECES.map(p => ({ ...p, icon: getIcon(p.name) }));
+}
+
+let audioCtx = null, bgmPlaying = false, bgmInterval = null, noteStep = 0;
+const MELODY = [
+  523.25, 0, 659.25, 783.99, 659.25, 523.25, 587.33, 0,
+  698.46, 0, 880.00, 783.99, 659.25, 587.33, 523.25, 0,
+  523.25, 659.25, 783.99, 1046.5, 880.00, 783.99, 659.25, 587.33,
+  698.46, 587.33, 493.88, 587.33, 523.25, 0, 523.25, 0
+];
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, dur = 0.16, type = 'triangle', vol = 0.08) {
+  if (!bgmPlaying || !audioCtx || freq <= 0) return;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+function toggleBGM(forceOn = false) {
+  initAudio();
+  if (forceOn && bgmPlaying) return;
+  bgmPlaying = forceOn ? true : !bgmPlaying;
+  document.getElementById('bgm-btn').innerText = bgmPlaying ? '🔊 音樂開啟' : '🔇 音樂靜音';
+  clearInterval(bgmInterval);
+  if (bgmPlaying) {
+    bgmInterval = setInterval(() => {
+      playTone(MELODY[noteStep % MELODY.length], 0.18, 'triangle', 0.07);
+      if (noteStep % 2 === 0) playTone(130.81, 0.12, 'sine', 0.05);
+      noteStep++;
+    }, 220);
+  }
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goIntro(d) {
+  toggleBGM(true); diff = d;
+  document.getElementById('intro-diff-tip').innerHTML = d === 1
+    ? '<p style="color:#1B4332; font-weight:bold; margin:6px 0;">💡 難度 1 提示：貨架上有零食箱阻擋（馬會被絆腳、炮可隔箱拿取），放心收集吧！</p>'
+    : `<div class="guard-card"><div style="background:#1D3557;color:#FFF;padding:8px 10px;border-radius:50%;font-weight:bold;">顧客</div>
+       <div><b style="color:#D90429;">⚠️ 難度 2 特別規則（認識「有根子」）：</b><br>深藍色「顧客」代表正在守護棋子的對手！他們旁邊帶有<b>深藍光圈</b>的玩偶是「有保護的棋子」，千萬不能亂拿，否則會發生爭吵並直接結算第一關喔！</div></div>`;
+  showScreen('scr-intro');
+}
+function startPhase1() {
+  score = 0; bag = []; p1Collected = []; stageIdx = 0; dispute = false; tradeLogs = [];
+  initGridLines(); startStage(); showScreen('scr-p1');
+}
+function initGridLines() {
+  const g = document.getElementById('grid');
+  g.innerHTML = '<div class="river">中央促銷大街</div>';
+  for (let r = 0; r < 10; r++) {
+    let h = document.createElement('div'); h.className = 'hline'; h.style.top = (r * 50) + 'px'; g.appendChild(h);
+  }
+  for (let c = 0; c < 9; c++) {
+    let v = document.createElement('div'); v.className = 'vline'; v.style.left = (c * 50) + 'px'; g.appendChild(v);
+  }
+}
+function randPiece() {
+  const list = getPieces();
+  let r = Math.random() * 100, sum = 0;
+  for (let p of list) { sum += p.w; if (r <= sum) return { ...p }; }
+  return { ...list[0] };
+}
+function startStage() {
+  timeLeft = 60;
+  document.getElementById('p1-piece').innerText = STAGES[stageIdx];
+  document.getElementById('p1-time').innerText = timeLeft;
+  player = { x: 4, y: 9 };
+  spawnEntities(); renderBoard();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--;
+    document.getElementById('p1-time').innerText = timeLeft;
+    if (timeLeft <= 0) nextStage();
+  }, 1000);
+}
+function isOccupied(x, y) {
+  return (x === player.x && y === player.y) || obstacles.some(o => o.x === x && o.y === y) ||
+         guards.some(g => g.x === x && g.y === y) || items.some(i => i.x === x && i.y === y);
+}
+function maintainFreeItems() {
+  let freeCount = items.filter(i => !i.protected).length;
+  let attempts = 0;
+  while (freeCount < 9 && attempts < 100) {
+    attempts++;
+    let rx = Math.floor(Math.random() * 9), ry = Math.floor(Math.random() * 10);
+    if (!isOccupied(rx, ry)) {
+      items.push({ x: rx, y: ry, piece: randPiece(), protected: false });
+      freeCount++;
+    }
+  }
+}
+function spawnEntities() {
+  items = []; obstacles = []; guards = [];
+  for (let i = 0; i < 6; i++) {
+    let x = Math.floor(Math.random() * 9), y = Math.floor(Math.random() * 9);
+    if (!isOccupied(x, y)) obstacles.push({ x, y });
+  }
+  maintainFreeItems();
+  if (diff === 2) {
+    let count = 0, tries = 0;
+    while (count < 3 && tries < 80) {
+      tries++;
+      let ix = Math.floor(Math.random() * 9), iy = Math.floor(Math.random() * 10);
+      if (isOccupied(ix, iy)) continue;
+      const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+      for (let [dx, dy] of dirs) {
+        let gx = ix + dx, gy = iy + dy;
+        if (gx >= 0 && gx < 9 && gy >= 0 && gy < 10 && !isOccupied(gx, gy)) {
+          items.push({ x: ix, y: iy, piece: randPiece(), protected: true });
+          guards.push({ x: gx, y: gy });
+          count++; break;
+        }
+      }
+    }
+  }
+  ensureKnightMove();
+}
+function ensureKnightMove() {
+  if (STAGES[stageIdx] !== '馬' || getValidMoves().length > 0) return;
+  obstacles = obstacles.filter(o => Math.abs(o.x - player.x) + Math.abs(o.y - player.y) > 1);
+}
+function getValidMoves() {
+  const type = STAGES[stageIdx], moves = [];
+  if (type === '車') {
+    [[1,0],[0,-1],[-1,0],[0,1]].forEach(([dx, dy]) => {
+      let nx = player.x + dx, ny = player.y + dy;
+      while (nx >= 0 && nx < 9 && ny >= 0 && ny < 10) {
+        if (obstacles.some(o => o.x === nx && o.y === ny) || guards.some(g => g.x === nx && g.y === ny)) break;
+        moves.push({ x: nx, y: ny });
+        if (items.some(i => i.x === nx && i.y === ny)) break;
+        nx += dx; ny += dy;
+      }
+    });
+  } else if (type === '馬') {
+    const jumps = [[1,2,0,1],[-1,2,0,1],[1,-2,0,-1],[-1,-2,0,-1],[2,1,1,0],[2,-1,1,0],[-2,1,-1,0],[-2,-1,-1,0]];
+    jumps.forEach(([dx, dy, lx, ly]) => {
+      let nx = player.x + dx, ny = player.y + dy, bx = player.x + lx, by = player.y + ly;
+      if (nx >= 0 && nx < 9 && ny >= 0 && ny < 10 && !isOccupied(bx, by)) {
+        if (!obstacles.some(o => o.x === nx && o.y === ny) && !guards.some(g => g.x === nx && g.y === ny)) moves.push({ x: nx, y: ny });
+      }
+    });
+  } else if (type === '炮') {
+    [[1,0],[0,-1],[-1,0],[0,1]].forEach(([dx, dy]) => {
+      let nx = player.x + dx, ny = player.y + dy, jumped = false;
+      while (nx >= 0 && nx < 9 && ny >= 0 && ny < 10) {
+        let hasObs = isOccupied(nx, ny);
+        if (!jumped) { if (!hasObs) moves.push({ x: nx, y: ny }); else jumped = true; }
+        else { if (hasObs) { if (items.some(i => i.x === nx && i.y === ny)) moves.push({ x: nx, y: ny }); break; } }
+        nx += dx; ny += dy;
+      }
+    });
+  }
+  return moves;
+}
+function toggleIconMode(btn) {
+  themeIdx = (themeIdx + 1) % THEMES.length;
+  btn.innerText = THEMES[themeIdx].label;
+  renderBoard();
+}
+function renderBoard() {
+  const g = document.getElementById('grid');
+  g.querySelectorAll('.node, .valid-dot').forEach(e => e.remove());
+  obstacles.forEach(o => addNode(o.x, o.y, 'obstacle', '📦'));
+  guards.forEach(gu => addNode(gu.x, gu.y, 'guard', '顧客'));
+  const showSub = THEMES[themeIdx].icons !== null;
+  items.forEach(it => {
+    let cls = 'plushie' + (it.protected ? ' protected-ring' : '');
+    let html = showSub ? `${getIcon(it.piece.name)}<span class="sub-badge">${it.piece.name}</span>` : it.piece.name;
+    addNode(it.x, it.y, cls, html, true);
+  });
+  addNode(player.x, player.y, 'player', STAGES[stageIdx]);
+  getValidMoves().forEach(m => {
+    let dot = document.createElement('div');
+    dot.className = 'valid-dot'; dot.style.left = (m.x * 50) + 'px'; dot.style.top = (m.y * 50) + 'px';
+    dot.onclick = () => movePlayer(m.x, m.y); g.appendChild(dot);
+  });
+}
+function addNode(x, y, cls, content, isHtml = false) {
+  let d = document.createElement('div');
+  d.className = 'node ' + cls; d.style.left = (x * 50) + 'px'; d.style.top = (y * 50) + 'px';
+  if (isHtml) d.innerHTML = content; else d.innerText = content;
+  document.getElementById('grid').appendChild(d);
+}
+function movePlayer(nx, ny) {
+  player = { x: nx, y: ny };
+  const idx = items.findIndex(i => i.x === nx && i.y === ny);
+  if (idx !== -1) {
+    const caught = items[idx];
+    if (caught.protected) {
+      playTone(180, 0.4, 'sawtooth', 0.15); clearInterval(timer); dispute = true;
+      alert('⚠️ 哎呀！這隻玩偶有藍色顧客在旁邊保護，拿了會吵架！第一關提前結束結算！');
+      finishPhase1(); return;
+    }
+    playTone(880, 0.15, 'sine', 0.12);
+    score += caught.piece.val; bag.push(caught.piece); p1Collected.push(caught.piece);
+    document.getElementById('p1-score').innerText = score; items.splice(idx, 1);
+    maintainFreeItems();
+  }
+  ensureKnightMove(); renderBoard();
+}
+function nextStage() { clearInterval(timer); stageIdx++; if (stageIdx < STAGES.length) startStage(); else finishPhase1(); }
+function finishPhase1() {
+  const statsBox = document.getElementById('p1-stats-box');
+  const counts = {};
+  BASE_PIECES.forEach(p => counts[p.name] = 0);
+  p1Collected.forEach(item => counts[item.name]++);
+  statsBox.innerHTML = '<div style="width:100%; font-weight:bold; color:#5C2C06; margin-bottom:4px;">📦 第一關超市戰利品明細（共 ' + p1Collected.length + ' 個）：</div>' +
+    BASE_PIECES.map(p => `<span class="tag">${getIcon(p.name)} 一共拿了 <b>${counts[p.name]}</b> 個「${p.name}」玩偶</span>`).join('');
+
+  if (bag.length === 0) bag.push({ name: '兵', val: 1 }, { name: '馬', val: 5 });
+  let title = '神速搶購王', icon = '🏆', desc = `太厲害了！你獲得 ${score} 分！`;
+  if (dispute) { title = '衝動小買家'; icon = '💡'; desc = '下次記得避開有藍色顧客保護的棋子喔！系統送你 2 個基礎玩偶去市集翻身！'; }
+  else if (diff === 2 && score >= 35) { title = '火眼金睛大偵探'; icon = '🕵️'; desc = `完美避開所有顧客保護的玩偶，高分拿下 ${score} 分！`; }
+  else if (diff === 2) { title = '謹慎尋寶小達人'; icon = '🌟'; desc = `成功避開顧客陷阱，安全獲得 ${score} 分！`; }
+  document.getElementById('medal-icon').innerText = icon;
+  document.getElementById('medal-title').innerText = title;
+  document.getElementById('medal-desc').innerText = desc;
+  showScreen('scr-medal');
+}
+const NPCS = ['🐼 熊貓老闆', '🦊 狐狸姐姐', '🐨 樹熊大叔', '🐯 老虎哥哥'];
+let bagOpen = false;
+function toggleBag() {
+  bagOpen = !bagOpen;
+  document.getElementById('bag-view').classList.toggle('collapsed', !bagOpen);
+  document.getElementById('bag-toggle-btn').innerText = bagOpen ? '📂 收合明細 ▲' : '📂 展開明細 ▼';
+}
+function chessBadge(p) {
+  const ic = THEMES[themeIdx].icons ? getIcon(p.name) : '';
+  return `<span class="mini-chess">${ic}${p.name}<small>${p.val}分</small></span>`;
+}
+function startPhase2() {
+  p2Time = 180; eventCounter = 0; bagOpen = false;
+  document.getElementById('p2-score').innerText = score;
+  refreshAllStalls(); renderMarket(); showScreen('scr-p2');
+  clearInterval(p2Timer);
+  p2Timer = setInterval(() => {
+    if (document.getElementById('modal-overlay').classList.contains('active')) return;
+    p2Time--; eventCounter++;
+    document.getElementById('p2-time').innerText = p2Time;
+    if (eventCounter >= 20) { eventCounter = 0; triggerRandomEvent(); }
+    if (p2Time <= 0) endGame();
+  }, 1000);
+}
+function refreshAllStalls() {
+  const list = getPieces();
+  stallsData = NPCS.map(npc => ({
+    npc, isFree: Math.random() < 0.2,
+    offer: list[Math.floor(Math.random() * 6)], want: list[Math.floor(Math.random() * 6)],
+    confirming: false
+  }));
+  const hasGoodDeal = stallsData.some(st => st.isFree || (bag.some(b => b.name === st.want.name) && st.offer.val > st.want.val));
+  if (!hasGoodDeal) {
+    const pickIdx = Math.floor(Math.random() * 4);
+    const upgradable = bag.filter(b => b.val < 10);
+    if (upgradable.length > 0) {
+      const playerItem = upgradable[Math.floor(Math.random() * upgradable.length)];
+      const betterOffers = list.filter(p => p.val > playerItem.val);
+      stallsData[pickIdx].isFree = false;
+      stallsData[pickIdx].want = { ...playerItem };
+      stallsData[pickIdx].offer = betterOffers[Math.floor(Math.random() * betterOffers.length)];
+    } else {
+      stallsData[pickIdx].isFree = true;
+      stallsData[pickIdx].offer = list[Math.floor(Math.random() * 5)];
+    }
+  }
+}
+function renderMarket() {
+  const box = document.getElementById('stalls'); box.innerHTML = '';
+  stallsData.forEach((st, idx) => {
+    const hasWant = bag.some(b => b.name === st.want.name);
+    const div = document.createElement('div'); div.className = 'stall';
+    if (st.isFree) {
+      div.innerHTML = `
+        <div class="stall-header">
+          <div class="npc-face">${st.npc.split(' ')[0]}</div>
+          <div class="bubble">📢 收攤大放送！免費送你 ${chessBadge(st.offer)}</div>
+        </div>
+        <button class="btn ${st.confirming ? 'btn-warn' : 'btn-green'}" style="margin-top:8px; padding:8px;" onclick="handleStallClick(${idx})">
+          ${st.confirming ? '⚠️ 點擊確認免費領取！' : '🎁 領取玩偶'}
+        </button>`;
+    } else {
+      div.innerHTML = `
+        <div class="stall-header">
+          <div class="npc-face">${st.npc.split(' ')[0]}</div>
+          <div class="bubble">我出 ${chessBadge(st.offer)} ➔ 換你 ${chessBadge(st.want)}</div>
+        </div>
+        <button class="btn ${st.confirming ? 'btn-warn' : (hasWant ? 'btn-blue' : '')}" ${hasWant ? '' : 'disabled'} style="margin-top:8px; padding:8px;" onclick="handleStallClick(${idx})">
+          ${!hasWant ? `背包缺少「${st.want.name}」` : (st.confirming ? '⚠️ 確認交換？（全場將刷新）' : `🔄 選擇用「${st.want.name}」交換`)}
+        </button>`;
+    }
+    box.appendChild(div);
+  });
+  document.getElementById('bag-summary').innerText = `🎒 我的玩偶背包（共 ${bag.length} 個玩偶）`;
+  const counts = {};
+  bag.forEach(b => counts[b.name] = (counts[b.name] || 0) + 1);
+  const bagEl = document.getElementById('bag-view');
+  bagEl.innerHTML = Object.keys(counts).length
+    ? Object.keys(counts).map(name => {
+        const val = BASE_PIECES.find(p => p.name === name).val;
+        return `<span class="tag">${getIcon(name)} ${name}(${val}分) × ${counts[name]}</span>`;
+      }).join('')
+    : '<span>背包目前空空的喔！</span>';
+}
+function handleStallClick(idx) {
+  const st = stallsData[idx];
+  if (!st.confirming) {
+    stallsData.forEach((s, i) => s.confirming = (i === idx));
+    renderMarket(); return;
+  }
+  const npcName = st.npc.split(' ')[1];
+  if (st.isFree) {
+    bag.push({ ...st.offer }); score += st.offer.val;
+    playTone(987, 0.2, 'sine', 0.12);
+    document.getElementById('humor-text').innerText = `😂 ${npcName}：「算你手快！這隻【${st.offer.name}】送你啦（+${st.offer.val} 分）！全場攤位已更新！」`;
+    tradeLogs.push({ desc: `免費領取 ${npcName} 收攤贈送的【${st.offer.name}(${st.offer.val}分)】`, status: 'good', badge: `✅ 賺 +${st.offer.val}分` });
+  } else {
+    const bIdx = bag.findIndex(b => b.name === st.want.name);
+    if (bIdx === -1) return;
+    const diffVal = st.offer.val - st.want.val;
+    bag.splice(bIdx, 1); bag.push({ ...st.offer }); score += diffVal;
+    if (diffVal > 0) {
+      playTone(1046, 0.22, 'sine', 0.12);
+      document.getElementById('humor-text').innerText = `😱 ${npcName}：「哎呀我算錯啦！被你賺走 +${diffVal} 分！新攤主進場囉！」`;
+      tradeLogs.push({ desc: `用【${st.want.name}(${st.want.val}分)】換到 ${npcName} 的【${st.offer.name}(${st.offer.val}分)】`, status: 'good', badge: `✅ 賺 +${diffVal}分` });
+    } else if (diffVal < 0) {
+      playTone(220, 0.28, 'sawtooth', 0.1);
+      document.getElementById('humor-text').innerText = `🤭 ${npcName}：「嘿嘿謝謝老闆～這筆交易你虧了 ${diffVal} 分喔！」`;
+      tradeLogs.push({ desc: `用【${st.want.name}(${st.want.val}分)】換了 ${npcName} 的【${st.offer.name}(${st.offer.val}分)】`, status: 'bad', badge: `❌ 虧 ${diffVal}分` });
+    } else {
+      playTone(659, 0.15, 'triangle', 0.1);
+      document.getElementById('humor-text').innerText = `🤝 ${npcName}：「同分兌子，公平交易（+0 分）！市集四個攤位全部換新貨！」`;
+      tradeLogs.push({ desc: `用【${st.want.name}(${st.want.val}分)】平換 ${npcName} 的【${st.offer.name}(${st.offer.val}分)】`, status: 'neutral', badge: `⚖️ 平手 0分` });
+    }
+  }
+  document.getElementById('p2-score').innerText = score;
+  refreshAllStalls(); renderMarket();
+}
+function triggerRandomEvent() {
+  if (bag.length === 0) bag.push({ name: '兵', val: 1 });
+  const target = bag[Math.floor(Math.random() * bag.length)];
+  const type = Math.floor(Math.random() * 4) + 1;
+  let text = '', gain = 0, givePiece = null;
+  if (type === 1) { text = `「拜託嘛～你的 ${chessBadge(target)} 好可愛，可以免費白送給我嗎？」`; gain = -target.val; }
+  else if (type === 2) { givePiece = { name: '兵', val: 1 }; text = `「我拿這隻 ${chessBadge(givePiece)} 跟你換你的 ${chessBadge(target)}，好不好？」`; gain = 1 - target.val; }
+  else if (type === 3) { givePiece = { name: '車', val: 10 }; text = `「我急著要你的 ${chessBadge(target)}，我願意用 ${chessBadge(givePiece)} 跟你換！」`; gain = 10 - target.val; }
+  else { givePiece = { name: '炮', val: 5 }; text = `「我們平手交換吧！我用 ${chessBadge(givePiece)} 換你的 ${chessBadge(target)}！」`; gain = 5 - target.val; }
+  currentEvent = { type, target, gain, givePiece };
+  document.getElementById('m-text').innerHTML = text;
+  document.getElementById('modal-overlay').classList.add('active');
+}
+function resolveEvent(accept) {
+  document.getElementById('modal-overlay').classList.remove('active');
+  if (!currentEvent) return;
+  const tName = currentEvent.target.name, tVal = currentEvent.target.val;
+  if (!accept) {
+    if (currentEvent.gain < 0) {
+      document.getElementById('humor-text').innerText = '😎 漂亮！你成功拒絕了虧本的要求，守住了高分玩偶！';
+      tradeLogs.push({ desc: `突發邀請：拒絕用【${tName}(${tVal}分)】進行虧本交換`, status: 'good', badge: '✅ 正確拒絕' });
+    } else if (currentEvent.gain > 0) {
+      document.getElementById('humor-text').innerText = '😅 哎呀可惜！對方剛剛想用高分玩偶跟你換，錯過賺分機會啦！';
+      tradeLogs.push({ desc: `突發邀請：拒絕了賺 +${currentEvent.gain} 分的好機會`, status: 'neutral', badge: '⚠️ 錯過賺分' });
+    } else {
+      document.getElementById('humor-text').innerText = '🤔 你拒絕了這次同分交換邀請，繼續逛逛市集吧！';
+      tradeLogs.push({ desc: `突發邀請：拒絕同價值兌子`, status: 'neutral', badge: '⚖️ 保持原狀' });
+    }
+    return;
+  }
+  const idx = bag.findIndex(b => b.name === tName);
+  if (idx !== -1) bag.splice(idx, 1);
+  if (currentEvent.givePiece) bag.push(currentEvent.givePiece);
+  score += currentEvent.gain;
+  document.getElementById('p2-score').innerText = score;
+  if (currentEvent.gain > 0) {
+    document.getElementById('humor-text').innerText = `🎉 太神啦！接受對方的邀請讓你大賺 +${currentEvent.gain} 分！`;
+    tradeLogs.push({ desc: `突發邀請：用【${tName}(${tVal}分)】換得【${currentEvent.givePiece.name}(${currentEvent.givePiece.val}分)】`, status: 'good', badge: `✅ 賺 +${currentEvent.gain}分` });
+  } else if (currentEvent.gain < 0) {
+    document.getElementById('humor-text').innerText = `😭 哎呀上當啦！被對方換走高分玩偶，虧了 ${currentEvent.gain} 分！`;
+    tradeLogs.push({ desc: `突發邀請：被對方換走【${tName}(${tVal}分)】`, status: 'bad', badge: `❌ 虧 ${currentEvent.gain}分` });
+  } else {
+    document.getElementById('humor-text').innerText = '🤝 平穩兌子，分數不變！';
+    tradeLogs.push({ desc: `突發邀請：同分平換【${tName}(${tVal}分)】`, status: 'neutral', badge: '⚖️ 平手 0分' });
+  }
+  renderMarket();
+}
+function endGame() {
+  clearInterval(p2Timer);
+  const totalTrades = tradeLogs.length;
+  const goodCount = tradeLogs.filter(l => l.status === 'good').length;
+  const badCount = tradeLogs.filter(l => l.status === 'bad').length;
+  let endIcon = '👑', endTitle = '象棋精算大宗師';
+  if (score >= 60 && badCount === 0) { endIcon = '👑'; endTitle = '無懈可擊・象棋精算大宗師'; }
+  else if (score >= 40) { endIcon = '🎖️'; endTitle = '聰明絕頂・市集小掌櫃'; }
+  else { endIcon = '🌱'; endTitle = '潛力無限・象棋見習生'; }
+  document.getElementById('end-medal-icon').innerText = endIcon;
+  document.getElementById('end-title').innerText = endTitle;
+  document.getElementById('final-score').innerText = `最終總積分：${score} 分`;
+  document.getElementById('teacher-summary').innerHTML = `
+    <div class="t-pill" style="background:#D8F3DC; color:#1B4332;">✅ 正確決策：${goodCount} / ${totalTrades}</div>
+    <div class="t-pill" style="background:#FFE5EC; color:#9B2226;">❌ 錯誤決策：${badCount} / ${totalTrades}</div>
+    <div class="t-pill" style="background:#E9ECEF; color:#495057;">⚖️ 平手/觀望：${totalTrades - goodCount - badCount} / ${totalTrades}</div>`;
+  document.getElementById('final-comment').innerText = badCount === 0
+    ? '太厲害了！你在市集裡完全沒有做過任何虧本交易，已經具備高手的價值計算眼光！'
+    : `表現不錯！你在市集裡有 ${badCount} 筆交易虧了分數，快看看下方的紀錄本覆盤一下吧！`;
+  const logEl = document.getElementById('trade-log-list');
+  logEl.innerHTML = '<div style="font-weight:bold; margin-bottom:6px; color:#2B2D42;">📜 第二關市集交易紀錄本（導師講評覆盤）：</div>' +
+    (tradeLogs.length ? tradeLogs.map((l, i) => `<div class="log-item"><span>${i + 1}. ${l.desc}</span><span class="log-${l.status}">${l.badge}</span></div>`).join('') : '<div style="color:#777;">本局沒有進行任何市集交易喔！</div>');
+  showScreen('scr-end');
+}
+// 手機與iPad窄螢幕自動等比例縮放適配
+window.addEventListener('resize', () => {
+  const bw = document.querySelector('.board-wrap');
+  if (bw) bw.style.transform = window.innerWidth < 480 ? `scale(${(window.innerWidth - 32) / 450})` : 'none';
+});
+window.dispatchEvent(new Event('resize'));
+</script>
+</body>
+</html>
